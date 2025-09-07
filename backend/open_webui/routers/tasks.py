@@ -16,6 +16,7 @@ from open_webui.utils.task import (
     tags_generation_template,
     emoji_generation_template,
     moa_response_generation_template,
+    prompt_generation_template,
 )
 from open_webui.utils.auth import get_admin_user, get_verified_user
 from open_webui.constants import TASKS
@@ -33,6 +34,7 @@ from open_webui.config import (
     DEFAULT_AUTOCOMPLETE_GENERATION_PROMPT_TEMPLATE,
     DEFAULT_EMOJI_GENERATION_PROMPT_TEMPLATE,
     DEFAULT_MOA_GENERATION_PROMPT_TEMPLATE,
+    DEFAULT_PROMPT_GENERATION_PROMPT_TEMPLATE,
 )
 from open_webui.env import SRC_LOG_LEVELS
 
@@ -725,6 +727,88 @@ async def generate_moa_response(
             **(request.state.metadata if hasattr(request.state, "metadata") else {}),
             "chat_id": form_data.get("chat_id", None),
             "task": str(TASKS.MOA_RESPONSE_GENERATION),
+            "task_body": form_data,
+        },
+    }
+
+    # Process the payload through the pipeline
+    try:
+        payload = await process_pipeline_inlet_filter(request, payload, user, models)
+    except Exception as e:
+        raise e
+
+    try:
+        return await generate_chat_completion(request, form_data=payload, user=user)
+    except Exception as e:
+        return JSONResponse(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            content={"detail": str(e)},
+        )
+
+
+@router.post("/prompt_generation/completions")
+async def generate_custom_prompt(
+    request: Request, form_data: dict, user=Depends(get_verified_user)
+):
+    """
+    Generate a custom prompt based on user description and variables.
+    
+    Expected form_data:
+    {
+        "model": "model_id",
+        "description": "What the user wants the AI to do",
+        "variables": ["variable1", "variable2", ...]
+    }
+    """
+    
+    if getattr(request.state, "direct", False) and hasattr(request.state, "model"):
+        models = {
+            request.state.model["id"]: request.state.model,
+        }
+    else:
+        models = request.app.state.MODELS
+
+    model_id = form_data["model"]
+    if model_id not in models:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Model not found",
+        )
+
+    # Check if the user has a custom task model
+    task_model_id = get_task_model_id(
+        model_id,
+        request.app.state.config.TASK_MODEL,
+        request.app.state.config.TASK_MODEL_EXTERNAL,
+        models,
+    )
+
+    log.debug(
+        f"generating custom prompt using model {task_model_id} for user {user.email}"
+    )
+
+    # Get template configuration
+    if hasattr(request.app.state.config, 'PROMPT_GENERATION_PROMPT_TEMPLATE') and request.app.state.config.PROMPT_GENERATION_PROMPT_TEMPLATE != "":
+        template = request.app.state.config.PROMPT_GENERATION_PROMPT_TEMPLATE
+    else:
+        template = DEFAULT_PROMPT_GENERATION_PROMPT_TEMPLATE
+
+    # Extract description and variables
+    description = form_data.get("description", "")
+    variables = form_data.get("variables", [])
+    
+    # Filter out empty variables
+    variables = [var.strip() for var in variables if var.strip()]
+
+    # Generate the prompt using the template
+    content = prompt_generation_template(template, description, variables, user)
+
+    payload = {
+        "model": task_model_id,
+        "messages": [{"role": "user", "content": content}],
+        "stream": False,
+        "metadata": {
+            "task": "prompt_generation",
             "task_body": form_data,
         },
     }

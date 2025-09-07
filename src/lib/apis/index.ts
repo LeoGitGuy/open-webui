@@ -998,6 +998,66 @@ export const generateMoACompletion = async (
 	return [res, controller];
 };
 
+export const generateCustomPrompt = async (
+	token: string = '',
+	model: string,
+	description: string,
+	variables: string[]
+) => {
+	let error = null;
+
+	const res = await fetch(`${WEBUI_BASE_URL}/api/v1/tasks/prompt_generation/completions`, {
+		method: 'POST',
+		headers: {
+			Accept: 'application/json',
+			'Content-Type': 'application/json',
+			Authorization: `Bearer ${token}`
+		},
+		body: JSON.stringify({
+			model: model,
+			description: description,
+			variables: variables
+		})
+	})
+		.then(async (res) => {
+			if (!res.ok) throw await res.json();
+			return res.json();
+		})
+		.catch((err) => {
+			console.error(err);
+			if ('detail' in err) {
+				error = err.detail;
+			}
+			return null;
+		});
+
+	if (error) {
+		throw error;
+	}
+
+	try {
+		// Step 1: Safely extract the response string
+		const response = res?.choices[0]?.message?.content ?? '';
+
+		// Step 2: Try to parse as JSON first
+		const parsedResponse = JSON.parse(response);
+		
+		// Validate the expected structure
+		if (parsedResponse && 
+			typeof parsedResponse.title === 'string' && 
+			typeof parsedResponse.content === 'string' &&
+			Array.isArray(parsedResponse.variables)) {
+			return parsedResponse;
+		} else {
+			throw new Error('Invalid response format');
+		}
+	} catch (e) {
+		console.error('Failed to parse AI response:', e);
+		console.error('Raw response:', res?.choices[0]?.message?.content);
+		throw new Error('Failed to parse AI response. Please try again.');
+	}
+};
+
 export const getPipelinesList = async (token: string = '') => {
 	let error = null;
 

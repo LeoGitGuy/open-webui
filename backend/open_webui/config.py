@@ -1777,6 +1777,48 @@ Your task is to synthesize these responses into a single, high-quality response.
 Responses from models: {{responses}}"""
 
 
+PROMPT_GENERATION_PROMPT_TEMPLATE = PersistentConfig(
+    "PROMPT_GENERATION_PROMPT_TEMPLATE",
+    "task.prompt_generation.prompt_template",
+    os.environ.get("PROMPT_GENERATION_PROMPT_TEMPLATE", ""),
+)
+
+DEFAULT_PROMPT_GENERATION_PROMPT_TEMPLATE = """### Task:
+Create a custom prompt based on the user's description and specified variables.
+
+### Guidelines:
+- Write a clear, effective prompt that accomplishes the user's goal
+- Integrate the specified variables using {{variable_name}} syntax
+- Make the prompt conversational and natural
+- Determine appropriate variable types (text, textarea, select, etc.) based on the variable name and purpose
+- Create a descriptive title for the prompt
+
+### Input:
+Description: {{description}}
+Variables: {{variables}}
+
+### Output:
+Return strictly in JSON format:
+{
+    "title": "Descriptive title for the prompt",
+    "content": "The actual prompt text with {{variable}} placeholders integrated naturally",
+    "variables": [
+        {
+            "name": "variable_name",
+            "type": "text|textarea|select|number",
+            "description": "Brief description of what this variable is for",
+            "options": ["option1", "option2"] // Only for select type
+        }
+    ]
+}
+
+### Examples of variable types:
+- text: Short inputs like names, titles, keywords
+- textarea: Long inputs like descriptions, content, explanations  
+- select: Predefined choices like tone (formal/casual), style options
+- number: Numeric inputs like counts, limits, percentages"""
+
+
 ####################################
 # Code Interpreter
 ####################################

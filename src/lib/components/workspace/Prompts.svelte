@@ -15,6 +15,7 @@
 	} from '$lib/apis/prompts';
 
 	import PromptMenu from './Prompts/PromptMenu.svelte';
+	import AIPromptCreator from './Prompts/AIPromptCreator.svelte';
 	import EllipsisHorizontal from '../icons/EllipsisHorizontal.svelte';
 	import DeleteConfirmDialog from '$lib/components/common/ConfirmDialog.svelte';
 	import Search from '../icons/Search.svelte';
@@ -25,6 +26,7 @@
 	import { capitalizeFirstLetter, slugify } from '$lib/utils';
 	import XMark from '../icons/XMark.svelte';
 	import GarbageBin from '../icons/GarbageBin.svelte';
+	import Sparkles from '../icons/Sparkles.svelte';
 
 	let shiftKey = false;
 
@@ -39,6 +41,7 @@
 
 	let showDeleteConfirm = false;
 	let deletePrompt = null;
+	let showAICreator = false;
 
 	let filteredItems = [];
 	$: filteredItems = prompts.filter((p) => {
@@ -197,10 +200,19 @@
 				{/if}
 			</div>
 
-			<div>
+			<div class="flex items-center space-x-1">
+				<button
+					class="px-2 py-2 rounded-xl hover:bg-blue-100 dark:hover:bg-blue-900/20 dark:text-blue-400 dark:hover:text-blue-300 text-blue-600 hover:text-blue-700 transition font-medium text-sm flex items-center space-x-1"
+					on:click={() => showAICreator = true}
+					title={$i18n.t('Create Function with AI')}
+				>
+					<Sparkles className="size-3.5" />
+				</button>
+				
 				<a
-					class=" px-2 py-2 rounded-xl hover:bg-gray-700/10 dark:hover:bg-gray-100/10 dark:text-gray-300 dark:hover:text-white transition font-medium text-sm flex items-center space-x-1"
+					class="px-2 py-2 rounded-xl hover:bg-gray-700/10 dark:hover:bg-gray-100/10 dark:text-gray-300 dark:hover:text-white transition font-medium text-sm flex items-center space-x-1"
 					href="/workspace/prompts/create"
+					title={$i18n.t('Create Prompt')}
 				>
 					<Plus className="size-3.5" />
 				</a>
@@ -433,3 +445,12 @@
 		<Spinner className="size-5" />
 	</div>
 {/if}
+
+<!-- AI Prompt Creator Modal -->
+<AIPromptCreator 
+	bind:show={showAICreator}
+	on:created={async () => {
+		await init();
+		toast.success($i18n.t('AI-generated prompt created successfully!'));
+	}}
+/>
