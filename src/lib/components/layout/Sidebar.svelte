@@ -61,6 +61,8 @@
 	import Sidebar from '../icons/Sidebar.svelte';
 	import PinnedModelList from './Sidebar/PinnedModelList.svelte';
 	import Note from '../icons/Note.svelte';
+	import Sparkles from '../icons/Sparkles.svelte';
+	import AIPromptCreator from '../workspace/Prompts/AIPromptCreator.svelte';
 	import { slide } from 'svelte/transition';
 
 	const BREAKPOINT = 768;
@@ -80,6 +82,7 @@
 	let showCreateFolderModal = false;
 	let folders = {};
 	let newFolderId = null;
+	let showNewFunctionModal = false;
 
 	const initFolders = async () => {
 		const folderList = await getFolders(localStorage.token).catch((error) => {
@@ -446,6 +449,17 @@
 	const isWindows = /Windows/i.test(navigator.userAgent);
 </script>
 
+<!-- AI Prompt Creator Modal -->
+<AIPromptCreator 
+	bind:show={showNewFunctionModal}
+	on:created={async () => {
+		showNewFunctionModal = false;
+		toast.success($i18n.t('AI-generated function created successfully!'));
+		// Optionally redirect to prompts page to see the new prompt
+		goto('/workspace/prompts');
+	}}
+/>
+
 <ArchivedChatsModal
 	bind:show={$showArchivedChats}
 	onUpdate={async () => {
@@ -650,6 +664,25 @@
 						</Tooltip>
 					</div>
 				{/if}
+
+				<!-- New Function Button -->
+				{#if $user?.role === 'admin' || $user?.permissions?.workspace?.prompts}
+					<div class="">
+						<Tooltip content={$i18n.t('New Function')} placement="right">
+							<button
+								class=" cursor-pointer flex rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/20 transition group"
+								on:click={() => {
+									showNewFunctionModal = true;
+								}}
+								aria-label={$i18n.t('New Function')}
+							>
+								<div class=" self-center flex items-center justify-center size-9">
+									<Sparkles className="size-4.5 text-blue-500" />
+								</div>
+							</button>
+						</Tooltip>
+					</div>
+				{/if}
 			</div>
 		</button>
 
@@ -835,6 +868,29 @@
 							</div>
 						</a>
 					</div>
+
+					<!-- New Function Button for Expanded Sidebar -->
+					{#if $user?.role === 'admin' || $user?.permissions?.workspace?.models || $user?.permissions?.workspace?.knowledge || $user?.permissions?.workspace?.prompts || $user?.permissions?.workspace?.tools}
+					<div class="px-[7px] flex justify-center text-gray-800 dark:text-gray-200">
+						<button
+							class="grow flex items-center space-x-3 rounded-lg px-2 py-2 hover:bg-gray-100 dark:hover:bg-gray-900 transition outline-none group relative"
+							on:click={() => {
+								showNewFunctionModal = true;
+							}}
+							title={$i18n.t('Generate AI Prompt')}
+						>
+							<!-- Sparkles icon -->
+							<div class="self-center">
+								 <Sparkles className="size-4.5" />
+							</div>
+
+							<!-- Text -->
+							<div class="flex self-center translate-y-[0.5px]">
+								<div class="self-center text-sm font-primary">{$i18n.t('New Function')}</div>
+							</div>
+						</button>
+					</div>
+					{/if}
 				{/if}
 			</div>
 
